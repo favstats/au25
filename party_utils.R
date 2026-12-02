@@ -382,8 +382,8 @@
 # #   
 # # }
 
-all_dat <- readRDS("../data/all_data.rds") %>%
-  filter(entities_groups.group_name %in% c("National Political Parties", "Climate-related"))
+source(here::here("R", "dashboard-targeting.R"))
+all_dat <- dashboard_advertisers(readRDS("../data/all_data.rds"))
 
 
 # all_dat %>% count(entities_groups.group_name)
@@ -400,41 +400,11 @@ color_dat <- classified_advertisers %>% distinct(classification, colo) %>%
 #   distinct(page_id, .keep_all = T) %>% 
 #   filter(classification != "unknown")
 
-election_dat30 <- readRDS("../data/election_dat30.rds")  %>% 
-  as_tibble() %>% 
-  select(-party) %>%
-  # left_join(classified_advertisers %>% select(page_id, party = classification)) %>% 
-  filter(is.na(no_data)) %>% 
-  left_join(all_dat %>% select(page_id, party, entities.name)) %>%
-  drop_na(party) %>%
-  mutate(internal_id = page_id) %>%
-  filter(!(party %in% c("Reg", "Gov", "Sta", "Inv", "Pol", "Company","Government Institution","Independent", "Media Organization", "NGO/Civil Society","Unknown", "Government", "Federal Government", "FedGov", "LocGov"))) %>% 
-  mutate(party = entities.name) %>%
-  drop_na(party) %>% 
-  mutate(total_spend_formatted = readr::parse_number(as.character(total_spend_formatted))) %>% 
-  mutate(total_num_ads = readr::parse_number(as.character(total_num_ads)))%>% 
-  mutate(total_spend_pct = as.numeric(as.character(total_spend_pct)))%>% 
-  mutate(num_ads = readr::parse_number(as.character(num_ads)))
+election_dat30 <- dashboard_targeting(readRDS("../data/election_dat30.rds"), all_dat)
 
 
 
-election_dat7 <- readRDS("../data/election_dat7.rds")  %>% 
-  as_tibble() %>% 
-  select(-party) %>%
-  # left_join(classified_advertisers %>% select(page_id, party = classification)) %>% 
-  filter(is.na(no_data))  %>% 
-  # select(-party) %>% 
-  left_join(all_dat %>% select(page_id, party, entities.name)) %>%
-  drop_na(party) %>%
-  mutate(internal_id = page_id) %>%
-  filter(!(party %in% c("Reg", "Gov", "Sta", "Inv", "Pol", "Company","Government Institution","Independent", "Media Organization", "NGO/Civil Society","Unknown", "Government", "Federal Government", "FedGov", "LocGov"))) %>% 
-  mutate(party = entities.name) %>%
-  drop_na(party)   %>% 
-  mutate(total_spend_formatted = readr::parse_number(as.character(total_spend_formatted))) %>% 
-  mutate(total_num_ads = readr::parse_number(as.character(total_num_ads)))%>% 
-  mutate(total_spend_pct = as.numeric(as.character(total_spend_pct)))%>% 
-  mutate(num_ads = readr::parse_number(as.character(num_ads)))
-  
+election_dat7 <- dashboard_targeting(readRDS("../data/election_dat7.rds"), all_dat)
 
 
 
