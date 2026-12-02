@@ -303,215 +303,36 @@ eval(parse(text = paste0("gt(the_table7, rowname_col = 'party_col') %>% fmt_mark
 
 ## Google
 
+These Australian Google Ads figures come from the election archive saved on 21 May 2025. The dates below are the original Google query dates. Each table includes advertisers with a recorded AUD measurement. The original collector also returned zero for an empty response, so advertisers with only that placeholder are excluded from the totals. [Archived data and collection code](https://github.com/favstats/au25/tree/00d3289181e55cde6b79bb1d1e2e0fdf9d636cb8)
+
 ```{r}
-
+source(here::here("R/google-archive.R"))
+google_table <- function(window, hash) {
+  path <- here::here("data", paste0("days", window, "ggl.rds"))
+  if (!identical(digest::digest(file = path, algo = "sha256"), hash))
+    stop("Australian Google archive differs from the dated source")
+  x <- google_archive_rows(readRDS(path))
+  gt::gt(x, rowname_col = "Party") %>%
+    gt::fmt_number(columns = c("Advertisers", "Ads"), decimals = 0) %>%
+    gt::fmt_currency(columns = "Recorded spend (AUD)", currency = "AUD", decimals = 0) %>%
+    gtExtras::gt_theme_538()
+}
 ```
-
-```{r, eval=T}
-# library(metatargetr)
-
-uswtm <- readr::read_csv("../wtmdata.csv") 
-
-
-# count(enti)
-
-all_dat <-
-  uswtm %>% 
-  mutate(party = entities.short_name) %>% 
-  mutate(page_id = advertisers_platforms.advertiser_platform_ref) %>% 
-  mutate(color = entities.color) %>% 
-  filter(platforms.name == "Google") %>% 
-  mutate(page_name = name)%>%
-  distinct(page_id, .keep_all = T) %>%
-  add_count(page_name, sort  = T) %>%
-  mutate(remove_em = n >= 2 & str_ends(page_id, "0")) %>%
-  filter(!remove_em) %>%
-  # filter(n >= 2) %>%
-  # filter(n >= 2 & str_ends(page_id, "0", negate = T)) %>%
-  select(-n)  %>%
-  mutate_all(as.character)  %>%
-  filter(!(party %in% c("Reg", "Gov", "Sta", "Inv", "Pol", "Company","Government Institution","Independent", "Media Organization", "NGO/Civil Society","Unknown", "Government", "Federal Government", "FedGov", "LocGov"))) 
-
-# debu
-# ggl_get_spending(advertiser_id = "AR09673365123485401089", cntry = "AU",
-#       start_date = as.Date(election_dat30$ds[1]) - 30,
-#       end_date = election_dat30$ds[1])
-
-days30ggl <- all_dat %>%
-  drop_na(party) %>%
-  # filter(page_id == "AR09673365123485401089") %>% 
-  pull(page_id) %>% 
-  # .[10] %>% 
-  map_dfr(~{
-    Sys.sleep(1)
-    fin <- ggl_get_spending(
-      advertiser_id = .x,
-      start_date = as.Date(election_dat30$ds[1]) - 30,
-      end_date = election_dat30$ds[1],
-      cntry = sets$cntry
-    ) %>% mutate_all(as.character) %>% 
-      mutate(page_id = .x)
-    # print(fin)
-    return(fin)
-  }, .progress = F) %>%
-  left_join(all_dat)
-
-saveRDS(days30ggl, "../data/days30ggl.rds")
-
-# days30ggl <-  readRDS(here::here("data/days30ggl.rds"))
-  
-# the_table30 <- get_table_dat(days30ggl %>% mutate(internal_id = advertiser_id, total_spend_formatted= spend_AUD, page_name = advertiser_name ), party) %>%
-#   arrange(desc(parse_number(`Total Spend`)))
-
-the_table30 <- days30ggl %>% 
-  as_tibble() %>% 
-  mutate(number_of_ads = as.numeric(number_of_ads)) %>% 
-  mutate(spend_AUD = as.numeric(spend_AUD)) %>% 
-  group_by(party) %>% 
-  summarise(`Number of Advertisers` = n(),
-            spend_AUD = sum(spend_AUD, na.rm = T),
-            number_of_ads = sum(number_of_ads, na.rm = T)) %>% 
-  mutate(party_col = party) %>% 
-  left_join(all_dat %>% distinct(party, entities.name) %>% drop_na(entities.name
-)) %>% 
-  mutate(party_col = entities.name) %>% 
-  mutate(party_col = ifelse(is.na(party_col), party, party_col)) %>% 
-  select(-party) %>% 
-  select(-entities.name)  %>%
-  drop_na(party_col) %>% 
-  arrange(desc(spend_AUD)) %>%
-  mutate(`Total Spend` = scales::comma(spend_AUD)) %>%
-  mutate(`Number of Ads` = scales::comma(number_of_ads)) %>% 
-  select(-spend_AUD, -number_of_ads)
-
-
-sum30 <- days30ggl %>% 
-  as_tibble() %>% 
-  mutate(number_of_ads = as.numeric(number_of_ads)) %>% 
-  mutate(spend_AUD = as.numeric(spend_AUD)) %>% 
-  group_by(party) %>% 
-  summarise(`Number of Advertisers` = n(),
-            spend_AUD = sum(spend_AUD),
-            number_of_ads = sum(number_of_ads)) %>% 
-  mutate(party_col = party)  %>%
-    # # filter(main_currency == the_currency) %>%
-    # distinct(internal_id, .keep_all = T) %>%
-    summarize(total_spend_formatted = sum(spend_AUD, na.rm = T),
-              total_num_ads = sum(number_of_ads))
-
-
-days7ggl <- all_dat %>%
-  drop_na(party) %>%
-  # filter(page_id == "AR09673365123485401089") %>% 
-  pull(page_id) %>% 
-  # .[10] %>% 
-  map_dfr(~{
-    Sys.sleep(1)
-    fin <- ggl_get_spending(
-      advertiser_id = .x,
-      start_date = as.Date(election_dat7$ds[1]) - 7,
-      end_date = election_dat7$ds[1],
-      cntry = sets$cntry
-    ) %>% mutate_all(as.character) %>% 
-      mutate(page_id = .x)
-    # print(fin)
-    return(fin)
-  }) %>%
-  left_join(all_dat)
-
-saveRDS(days7ggl, "../data/days7ggl.rds")
-  
-# days7ggl <-  readRDS(here::here("data/days7ggl.rds"))
-
-# the_table7 <- get_table_dat(days7ggl %>% mutate(internal_id = advertiser_id, total_spend_formatted= spend_AUD, page_name = advertiser_name ), party) %>%
-#   arrange(desc(parse_number(`Total Spend`)))
-
-the_table7 <- days7ggl %>% 
-  as_tibble() %>% 
-  mutate(number_of_ads = as.numeric(number_of_ads)) %>% 
-  mutate(spend_AUD = as.numeric(spend_AUD)) %>% 
-  group_by(party) %>% 
-  summarise(`Number of Advertisers` = n(),
-            spend_AUD = sum(spend_AUD,na.rm =T),
-            number_of_ads = sum(number_of_ads,na.rm =T)) %>% 
-  mutate(party_col = party) %>% 
-  left_join(all_dat %>% distinct(party, entities.name) %>% drop_na(entities.name
-)) %>% 
-  mutate(party_col = entities.name) %>% 
-  mutate(party_col = ifelse(is.na(party_col), party, party_col)) %>% 
-  select(-party) %>% 
-  select(-entities.name)  %>%
-  drop_na(party_col) %>% 
-  arrange(desc(spend_AUD)) %>%
-  mutate(`Total Spend` = scales::comma(spend_AUD)) %>%
-  mutate(`Number of Ads` = scales::comma(number_of_ads)) %>% 
-  select(-spend_AUD, -number_of_ads)
-
-sum7 <- days7ggl %>% 
-  as_tibble() %>% 
-  mutate(number_of_ads = as.numeric(number_of_ads)) %>% 
-  mutate(spend_AUD = as.numeric(spend_AUD)) %>% 
-  group_by(party) %>% 
-  summarise(`Number of Advertisers` = n(),
-            spend_AUD = sum(spend_AUD),
-            number_of_ads = sum(number_of_ads)) %>% 
-  mutate(party_col = party)  %>%
-    # # filter(main_currency == the_currency) %>%
-    # distinct(internal_id, .keep_all = T) %>%
-    summarize(total_spend_formatted = sum(spend_AUD, na.rm = T),
-              total_num_ads = sum(number_of_ads))
-
-```
-
 
 ::: {.panel-tabset}
 
-### `r last30days_string`
-
-During this period, political parties spent a total of `r paste0(currency_symbol, scales::comma_format()(sum30$total_spend_formatted))` and displayed `r sum30$total_num_ads` advertisements on Google.
-
+### 6 April to 6 May 2025
 
 ```{r}
-
-
-add_ribbons_code <- the_table30 %>%
-  left_join(color_dat %>% rename(party_col = party)) %>%
-  drop_na(party_col) %>% 
-  mutate(colors = ifelse(is.na(colors), "#000000", colors)) %>% 
-  mutate(ribbons_code = sprintf("add_ribbons(\"%s\", \"%s\")", party_col, colors)) %>%
-  pull(ribbons_code) %>%
-  # paste(collapse = "\n") %>%
-  paste(collapse = "%>%")  # Add pipe after each ribbon
-
-
-eval(parse(text = paste0("gt(the_table30, rowname_col = 'party_col') %>% fmt_markdown(columns = everything()) %>% cols_align(align = 'center') %>% gtExtras::gt_theme_538() %>% ", add_ribbons_code)))
+google_table(30, "04c2895cd605dcdccc4ae58e317e8bdc145f92e5e55c92ec186144c8a24ba8b8")
 ```
 
-
-
-
-### `r last7days_string`
-
-During this period, political parties spent a total of `r paste0(currency_symbol, scales::comma_format()(sum7$total_spend_formatted))` and displayed `r sum7$total_num_ads` advertisements on Google.
-
+### 29 April to 6 May 2025
 
 ```{r}
-
-add_ribbons_code <- the_table7 %>%
-  left_join(color_dat %>% rename(party_col = party)) %>%
-  drop_na(party_col) %>% 
-  mutate(colors = ifelse(is.na(colors), "#000000", colors)) %>% 
-  mutate(ribbons_code = sprintf("add_ribbons(\"%s\", \"%s\")", party_col, colors)) %>%
-  pull(ribbons_code) %>%
-  # paste(collapse = "\n") %>%
-  paste(collapse = "%>%")  # Add pipe after each ribbon
-
-
-eval(parse(text = paste0("gt(the_table7, rowname_col = 'party_col') %>% fmt_markdown(columns = everything()) %>% cols_align(align = 'center') %>% gtExtras::gt_theme_538() %>% ", add_ribbons_code)))
+google_table(7, "f6c640de6b4eaff5ab9fbb9278d55d9477a03e031f5f531a2e54de79f9e2c0fa")
 ```
-
 
 :::
-
 
 :::

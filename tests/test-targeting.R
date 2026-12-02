@@ -284,5 +284,17 @@ if (country == "NL") {
   })
 }
 setwd(root)
+source("R/google-archive.R")
+test("Google archive distinguishes unmeasured responses from recorded zeros", {
+  x <- tibble(page_id = c("A", "B", "C"), advertiser_id = c("A", NA, "C"),
+              cntry = c("AU", NA, "AU"), countries.alpha2 = "au", entities.name = "Party",
+              number_of_ads = c("3", "0", "1"), spend_AUD = c("15", NA, "0"),
+              spend = c(NA, "0", NA))
+  agg <- google_archive_rows(x)
+  stopifnot(agg$Advertisers == 2, agg$Ads == 4, agg[["Recorded spend (AUD)"]] == 15)
+  reject(google_archive_rows(x[2, ]), "Unusable")
+  reject(google_archive_rows(transform(x, cntry = "DE")), "Unusable")
+  reject(google_archive_rows(transform(x, number_of_ads = "1")), "Incomplete")
+})
 unlink(sandbox, recursive = TRUE)
 cat(sprintf("%s: %d tests passed\n", country, passed))
